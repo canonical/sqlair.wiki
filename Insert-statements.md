@@ -1,0 +1,113 @@
+SQLair has support for type mapping in INSERT statements. For example, you can write such queries as:
+```plaintext
+INSERT INTO people (*) VALUES ($Person.*)
+```
+The new syntax allows you to insert all the fields with a `db` tag into the database. You simply pass the struct as an argument when you execute the query and SQLair inserts the field values into the relevant columns.
+
+This blog post takes you through the different forms that these new input expressions can  take as well as giving an overview of some upcoming enhancements. If you need a refresh on the core features of SQLair the see the [[SQLair introduction]].
+
+### Insert statements in action
+
+Below is a simple example of using an insert statement to insert a struct into a database:
+```go
+type Person struct {
+	ID       int    `db:"id"`
+	Name     string `db:"name"`
+	Postcode int    `db:"postal_code"`
+}
+
+insertPerson := sqlair.MustPrepare(
+	"INSERT INTO person (*) VALUES ($Person.*)",
+	Person{},
+)
+fred := Person{ID: 1, Name: "Fred", Postcode: 1000}
+err := db.Query(ctx, insertPerson, fred).Run()
+```
+The `Person` struct is tagged with the columns that the fields correspond to. These are used to generate the SQL that is sent to the database when the SQLair query is prepared. 
+The query is created on the database with `db.Query` and then executed with `Run`. The variable `fred` which is of the type `Person` is passed as a parameter to the query. When the query is run it will insert `1` into column the `id`, `"Fred"` into the column name, and `1000` into the column `postal_code`.  If you are wondering about the functionality of any of the other SQLair methods see the [go package docs](https://pkg.go.dev/github.com/canonical/sqlair) and the [[SQLair introduction]]. 
+
+## The different forms of SQLair insert statements
+
+SQLair input expressions within insert statements take a similar form to the SQLair output expressions. The columns are specified in the set of brackets before the "VALUES" keyword and the Go types that they correspond to are specified in the brackets after. 
+
+Note that the dollar sign `$` is used for inputs expression where as the `&` sign is used for output expression.
+
+Here are a few different examples:
+
+- `INSERT INTO employees (*) VALUES ($Person.*, $Address.* $Manager.manager_id)`
+This will insert all tagged fields from `Person` and `Address` as well as the field tagged with `manager_id` from `Manager`. Each field is inserted into the columns specified by the db tag.  
+
+- `INSERT INTO employees (name, id) VALUES ($Person.*)`
+This will insert only the fields tagged with `name` and `id` from `Person`.
+
+- `INSERT INTO teams (team_lead, manager_id) VALUES ($Person.id, $Manager.id)
+This will insert the field in `Person` tagged `id` into the column `team_lead` and the field in `Manager` tagged with `id` into the column `manager_id`. 
+
+Maps can also be used with insert statements. For example if `M` is a map type (such as `sqlair.M`) then you could write the statement:
+`INSERT INTO employees (*) AS ($Person.*, $M.update_timestamp)`
+They are useful for passing values that need to be inserted but are not naturally stored in a struct. 
+
+## Full example
+Below is a full, compilable, example of using insert statements with SQLair to add values to a database then verify that they have been correctly added with a select statement:
+```go
+type Person struct {
+	ID       int    `db:"id"`
+	Name     string `db:"name"`
+	Postcode int    `db:"postal_code"`
+}
+
+createPerson := sqlair.MustPrepare(`
+	CREATE TABLE person (
+		id integer,
+		name text,
+		postal_code integer
+	);`,
+)
+insertPerson := sqlair.MustPrepare(
+	"INSERT INTO person (*) VALUES ($Person.*)",
+	Person{},
+)
+getAllPeople := sqlair.MustPrepare(
+	"SELECT * AS &Person.* FROM person",
+	Person{},
+)
+dropTable := sqlair.MustPrepare(
+	"DROP TABLE person",
+)
+
+sqldb, err := sql.Open("sqlite3", "file:exampleOmitTest.db?cache=shared&mode=memory")
+if err != nil {
+	panic(err)
+}
+db := sqlair.NewDB(sqldb)
+
+fred := Person{ID: 1, Name: "Fred", Postcode: 1000}
+mark := Person{ID: 2, Name: "Mark", Postcode: 1500}
+mary := Person{ID: 3, Name: "Mary", Postcode: 3500}
+dave := Person{ID: 4, Name: "Dave", Postcode: 4500}
+allPeople := []Person{fred, mark, mary, dave}
+
+err = db.Query(nil, createPerson).Run()
+if err != nil {
+	panic(err)
+}
+defer db.Query(nil, dropTable).Run()
+
+for _, p := range allPeople {
+	err := db.Query(nil, insertPerson, p).Run()
+	if err != nil {
+		panic(err)
+	}
+}
+
+outPeople := []Person{}
+err = db.Query(nil, getAllPeople).GetAll(&outPeople)
+if err != nil {
+	panic(err)
+}
+fmt.Println(outPeople)
+
+// Output:
+// [{1 Fred 1000} {2 Mark 1500} {3 Mary 3500} {4 Dave 4500}]
+
+```
