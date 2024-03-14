@@ -1,5 +1,3 @@
-# An Introduction to SQLair
-
 SQLair is a package for Go that provides type mapping between structs/maps and SQL databases by allowing references to the Go types within the SQL query itself.
 
 This tutorial will take you through the basics of writing queries with SQLair and give you a taste of what is possible.
