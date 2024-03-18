@@ -6,7 +6,7 @@ The new syntax allows you to insert all the fields with a `db` tag into the data
 
 This blog post takes you through the different forms that these new input expressions can  take as well as giving an overview of some upcoming enhancements. If you need a refresh on the core features of SQLair the see the [[SQLair introduction]].
 
-### Insert statements in action
+### INSERT statements in action
 
 Below is a simple example of using an insert statement to insert a struct into a database:
 ```go
