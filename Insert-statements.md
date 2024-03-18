@@ -47,6 +47,17 @@ Maps can also be used with insert statements. For example if `M` is a map type (
 `INSERT INTO employees (*) AS ($Person.*, $M.update_timestamp)`
 They are useful for passing values that need to be inserted but are not naturally stored in a struct. 
 
+## Omitting primary keys
+It is possible to omit primary keys when they are set to zero by adding the `omitempty` tag to the `db` tags in the struct, e.g.
+```go
+type Person struct {
+	ID         int    `db:"id, omitempty"`
+	Name       string `db:"name"`
+}
+```
+If the column ID is inserted using an asterisk input expression and the ID field is zeroed when the value is passed to Query at execution time, then, the ID column will not be inserted into the database.
+
+This makes SQLair easy to use with auto-increment columns and the like.
 ## Full example
 Below is a full, compilable, example of using insert statements with SQLair to add values to a database then verify that they have been correctly added with a select statement:
 ```go
