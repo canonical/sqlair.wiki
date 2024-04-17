@@ -16,12 +16,12 @@ type Person struct {
 	Postcode int    `db:"postal_code"`
 }
 
-insertPerson := sqlair.MustPrepare(
+stmt, err := sqlair.Prepare(
 	"INSERT INTO person (*) VALUES ($Person.*)",
 	Person{},
 )
 fred := Person{ID: 1, Name: "Fred", Postcode: 1000}
-err := db.Query(ctx, insertPerson, fred).Run()
+err := db.Query(ctx, stmt, fred).Run()
 ```
 The `Person` struct is tagged with the columns that the fields correspond to. These are used to generate the SQL that is sent to the database when the SQLair query is prepared. 
 The query is created on the database with `db.Query` and then executed with `Run`. The variable `fred` which is of the type `Person` is passed as a parameter to the query. When the query is run it will insert `1` into column the `id`, `"Fred"` into the column name, and `1000` into the column `postal_code`.  If you are wondering about the functionality of any of the other SQLair methods see the [go package docs](https://pkg.go.dev/github.com/canonical/sqlair) and the [[SQLair introduction]]. 
@@ -58,6 +58,25 @@ type Person struct {
 If the column ID is inserted using an asterisk input expression and the ID field is zeroed when the value is passed to Query at execution time, then, the ID column will not be inserted into the database.
 
 This makes SQLair easy to use with auto-increment columns and the like.
+
+## Bulk Inserts
+It is often the case that you want insert a slice of values into the database. In regular SQL it is possible to do a bulk insert e.g. `INSERT INTO t (col1, col2) VALUES (1,2), (3,4), (5,6)`. The problem is you have to explicit spell out exactly how many rows you want to insert in the query itself, and then flatten your slice of arguments to pass to the query. Thankfully, SQLair has a better way.
+
+With SQLair you can create a regular insert statement e.g.
+```go
+stmt, err := sqlair.Prepare(
+	"INSERT INTO person (*) VALUES ($Person.*)",
+	Person{},
+)
+```
+Then, to insert a slice of people instead of a single person, you simple pass the slice to `Query` and SQLair takes care of the rest, automatically turning it into a bulk insert.
+```go
+var people []Person
+...
+err := db.Query(ctx, stmt, people).Run()
+```
+Its as simple as that! This means that any SQL insert statement can already be a bulk insert, you simple need to pass it a slice.
+
 ## Full example
 Below is a full, compilable, example of using insert statements with SQLair to add values to a database then verify that they have been correctly added with a select statement:
 ```go
