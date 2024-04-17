@@ -117,21 +117,21 @@ mary := Person{ID: 3, Name: "Mary", Postcode: 3500}
 dave := Person{ID: 4, Name: "Dave", Postcode: 4500}
 allPeople := []Person{fred, mark, mary, dave}
 
-err = db.Query(nil, createPerson).Run()
+err = db.Query(context.Background(), createPerson).Run()
 if err != nil {
 	panic(err)
 }
-defer db.Query(nil, dropTable).Run()
+defer db.Query(context.Background(), dropTable).Run()
 
 for _, p := range allPeople {
-	err := db.Query(nil, insertPerson, p).Run()
+	err := db.Query(context.Background(), insertPerson, p).Run()
 	if err != nil {
 		panic(err)
 	}
 }
 
 outPeople := []Person{}
-err = db.Query(nil, getAllPeople).GetAll(&outPeople)
+err = db.Query(context.Background(), getAllPeople).GetAll(&outPeople)
 if err != nil {
 	panic(err)
 }
