@@ -376,6 +376,4 @@ func Example() {
 	// Output:
 	// Alastair is on the Engineering team.
 }
-
-}
 ```
